@@ -6,7 +6,7 @@
 
 Supabase Auth의 이메일과 비밀번호로 인증하고 `allowed_users`에 등재된 UUID인지 확인한다. 등록에는 허용된 사용자 JWT와 Publishable Key를 사용한다. 먼저 현재 작업 대상에서 설정한 느좋 프로젝트 URL이 맞는지 확인한다. 인증값은 로컬 환경변수나 승인된 인증 저장소에서만 사용하며 출력, 저장소, 보고서에 기록하지 않는다. Service Role Key와 데이터베이스 비밀번호를 사용하지 않는다.
 
-`places`가 장소 원장이다. `place_types`와 `categories`는 별개의 분류다. `place_sources`, `place_menus`, `place_tags`, `collection_places`, `visits`, `photos`로 복수 출처, 메뉴, 태그, 컬렉션, 방문, 사진을 관리한다. 개인 메모와 개인 평점, 방문 기록, 즐겨찾기, 재방문 의사는 보호한다. 자동 분석을 개인 기록에 쓰지 않는다.
+`places`가 장소 원장이다. `place_types`와 `categories`는 별개의 분류다. `place_sources`, `place_menus`, `place_tags`, `visits`, `photos`로 복수 출처, 메뉴, 태그, 방문, 사진을 관리한다. 개인 메모와 개인 평점, 방문 기록, 즐겨찾기, 재방문 의사는 보호한다. 자동 분석을 개인 기록에 쓰지 않는다.
 
 ## 링크와 이미지에서 추출할 때
 

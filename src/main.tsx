@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowUpRight, Camera, Grid2X2, Heart, Home, Inbox as InboxIcon, Layers3, LogOut, Plus, Search, Settings, Trash2, X } from 'lucide-react'
+import { ArrowUpRight, Camera, Grid2X2, Heart, Home, Inbox as InboxIcon, LogOut, Plus, Search, Settings, Trash2, X } from 'lucide-react'
 import { client,demo,fetchData,seed,put,remove,setPlaceDeleted,safeUrl,uploadPhoto,photoUrls,deletePhotoFiles,makeBackup,restoreBackup,message } from './data'
 import type { Data, Row } from './data'
 import {Inbox} from './Inbox'
@@ -10,7 +10,7 @@ import '@fontsource-variable/pretendard/index.css'
 import './style.css'
 
 const viewOptions=[
-  ['all','전체',Grid2X2],['favorite','즐겨찾기',Heart],['collections','컬렉션',Layers3],
+  ['all','전체',Grid2X2],['favorite','즐겨찾기',Heart],
 ] as const
 const simpleFields: [string,string][] = [
   ['branch_name','지점명'],['province','시도'],['city','시군구'],['district','동네'],['address','상세주소'],['phone','전화번호'],
@@ -109,7 +109,7 @@ function Archive({owner}:{owner:string}){
   const {id}=useParams()
   const section=params.get('view') || 'all'
   const dialog=params.get('dialog')==='edit'?'edit':params.get('dialog')==='add'?'add':null
-  const view=['favorite','collections','settings','trash','inbox'].includes(section)?section:'all'
+  const view=['favorite','settings','trash','inbox'].includes(section)?section:'all'
   const place=data?.places.find(row=>row.id===id && !row.deleted_at)
   const [gallery,setGallery]=useState<Record<string,string>>({})
   const refresh=async()=>{const next=await fetchData();setData(next)}
@@ -164,20 +164,18 @@ function Archive({owner}:{owner:string}){
   }
   function reset(){setFilters({category:'',city:''});setSearch('')}
   const active=data?.places.filter(p=>!p.deleted_at)||[]
-  const collection=params.get('collection')
   const visible=useMemo(()=>{
     if(!data) return []
     const query=norm(search)
     return data.places.filter(p=>{
       if(p.deleted_at || (view==='favorite' && !p.is_favorite)) return false
-      if(view==='collections' && collection && !data.collection_places.some(x=>x.place_id===p.id && x.collection_id===collection)) return false
       if((filters.category && filters.category!==p.category_id) || (filters.city && filters.city!==p.city)) return false
       if(!query) return true
       const menus=data.place_menus.filter(r=>r.place_id===p.id).map(r=>r.name)
       const tags=data.place_tags.filter(r=>r.place_id===p.id).map(r=>label(data.tags,r.tag_id))
       return norm([p.name,p.branch_name,address(p),p.personal_note,p.ai_summary,...menus,...tags].join(' ')).includes(query)
     }).sort((a,b)=>b.created_at.localeCompare(a.created_at))
-  },[data,view,search,filters,collection])
+  },[data,view,search,filters])
   const options=(table:string):[string,string][]=>data?.[table].map(r=>[r.id,r.name]).sort((a,b)=>a[1].localeCompare(b[1],'ko')) as [string,string][] || []
   const region=(key:string)=>[...new Set<string>(active.map(p=>p[key]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko')).map(v=>[v,v] as [string,string])
   const searchFilter=(key:keyof typeof filters,title:string,opts:[string,string][]) => <select aria-label={title} value={filters[key]} onChange={e=>setFilters(f=>({...f,[key]:e.target.value}))}><option value="">{title}</option>{opts.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>
@@ -186,7 +184,7 @@ function Archive({owner}:{owner:string}){
     if(busy || !confirm(p.name+' 공간을 휴지통으로 옮길까요? 나중에 복구할 수 있습니다.')) return
     void action(()=>setPlaceDeleted(p.id,true),'휴지통으로 옮겼습니다.',fromDetail?()=>go('/'):undefined)
   }
-  const heading=view==='collections' && collection ? label(data?.collections||[],collection)||'컬렉션' : view==='favorite'?'즐겨찾기':'전체 공간'
+  const heading=view==='favorite'?'즐겨찾기':'전체 공간'
   const placeLinks=(p:Row)=>maps(p).map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer">{['네이버지도','카카오맵','구글지도'][i]} <ArrowUpRight size={14}/></a>)
   const galleryPhotos=data?.photos.filter(p=>p.place_id===id && !p.visit_id).sort((a,b)=>Number(Boolean(b.is_cover))-Number(Boolean(a.is_cover)))||[]
   const priorVisits=data?.visits.filter(v=>v.place_id===id).sort((a,b)=>b.visited_on.localeCompare(a.visited_on))||[]
@@ -218,22 +216,8 @@ function Archive({owner}:{owner:string}){
       const menus=[...new Set((textVal(fd,'menus')||'').split(',').map(t=>t.trim()).filter(Boolean))]
       for (const row of data!.place_menus.filter(r=>r.place_id===placeId && !menus.includes(r.name))) await remove('place_menus',{place_id:placeId,name:row.name})
       await put('place_menus',menus.map(name=>({place_id:placeId,name})))
-      for(const row of data!.collection_places.filter(r=>r.place_id===placeId && !fd.getAll('collections').includes(r.collection_id))) await remove('collection_places',{place_id:placeId,collection_id:row.collection_id})
-      await put('collection_places',fd.getAll('collections').map(collection_id=>({place_id:placeId,collection_id})))
       await savePhotos(fileList,placeId,null)
     },'공간을 저장했습니다.',()=>{draft.current=null;go('/place/'+placeId)})
-  }
-  function createCollection(e:FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form=e.currentTarget
-    const name=textVal(new FormData(form),'name')
-    if(!name) return
-    if(data!.collections.some(row=>row.name===name)){setError('이미 같은 이름의 컬렉션이 있습니다.');return}
-    const id=crypto.randomUUID()
-    void action(()=>put('collections',[{id,name}]),'컬렉션을 추가했습니다.',()=>{
-      form.reset()
-      go('/?view=collections&collection='+id)
-    })
   }
   const download=(name:string,value:string,type:string)=>{
     const url=URL.createObjectURL(new Blob([value],{type}));const a=document.createElement('a')
@@ -277,7 +261,6 @@ function Archive({owner}:{owner:string}){
       </>}
     </section>:
     <><nav className="tabs compact-tabs" aria-label="공간 탐색">{viewOptions.map(([key,title,Icon])=><Link key={key} className={view===key?'selected':''} aria-current={view===key?'page':undefined} to={key==='all'?'/':'/?view='+key}><Icon size={16}/>{title}</Link>)}</nav>
-    {view==='collections'&&<div className="collection-bar">{options('collections').map(([id,name])=><Link key={id} className={collection===id?'selected':''} to={'/?view=collections&collection='+id}>{name}</Link>)}<details className="add-collection"><summary>컬렉션 추가</summary><form className="inline" onSubmit={createCollection}><input name="name" aria-label="컬렉션 이름" required maxLength={60}/><button disabled={busy}>저장</button></form></details></div>}
     <div className="section-head archive-heading"><h1>{heading} <span>{visible.length}</span></h1><div className="filters">
       {searchFilter('city','지역',region('city'))}
       {searchFilter('category','카테고리',options('categories').filter(([id])=>active.some(p=>p.category_id===id)))}
@@ -317,7 +300,7 @@ function PlaceForm({data,place,onSave,busy,options}:{data:Data,place?:Row,onSave
       <Field name="menus" title="대표 메뉴 (쉼표로 구분)" value={data.place_menus.filter(r=>r.place_id===place?.id).map(r=>r.name).join(', ')}/>
       {links.slice(1,3).map(([name,title])=><Field key={name} name={name} title={title} type="url" value={place?.[name]}/>)}
     </div><label>개인 메모<textarea name="personal_note" rows={3} defaultValue={place?.personal_note||''}/></label>
-    <div className="checks"><label><input type="checkbox" name="is_favorite" defaultChecked={place?.is_favorite}/>즐겨찾기</label>{options('collections').map(([id,name])=><label key={id}><input type="checkbox" name="collections" value={id} defaultChecked={data.collection_places.some(r=>r.place_id===place?.id&&r.collection_id===id)}/>{name}</label>)}</div></details>
+    <div className="checks"><label><input type="checkbox" name="is_favorite" defaultChecked={place?.is_favorite}/>즐겨찾기</label></div></details>
     <button className="primary" disabled={busy}>{busy?'저장 중':'공간 저장'}</button>
   </form>
 }

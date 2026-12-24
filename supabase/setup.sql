@@ -12,8 +12,6 @@ create table public.categories(like public.place_types including all);
 alter table public.categories add foreign key(owner_id) references auth.users on delete cascade;
 create table public.tags(like public.place_types including all);
 alter table public.tags add foreign key(owner_id) references auth.users on delete cascade;
-create table public.collections(like public.place_types including all);
-alter table public.collections add foreign key(owner_id) references auth.users on delete cascade;
 
 create table public.places(
  id uuid primary key default gen_random_uuid(), owner_id uuid not null default auth.uid() references auth.users on delete cascade,
@@ -63,11 +61,6 @@ create table public.place_tags(
  foreign key(owner_id,place_id) references public.places(owner_id,id) on delete cascade,
  foreign key(owner_id,tag_id) references public.tags(owner_id,id) on delete cascade
 );
-create table public.collection_places(
- owner_id uuid not null default auth.uid() references auth.users on delete cascade, place_id uuid not null, collection_id uuid not null,
- primary key(place_id,collection_id), foreign key(owner_id,place_id) references public.places(owner_id,id) on delete cascade,
- foreign key(owner_id,collection_id) references public.collections(owner_id,id) on delete cascade
-);
 
 create index places_name_idx on public.places using gin(name gin_trgm_ops);
 create index places_address_idx on public.places using gin(address gin_trgm_ops);
@@ -81,7 +74,7 @@ create trigger places_touch before update on public.places for each row execute 
 do $$
 declare t text; rule text := 'owner_id = (select auth.uid()) and exists (select 1 from public.allowed_users where user_id = (select auth.uid()))';
 begin
- foreach t in array array['places','place_types','categories','tags','collections','visits','photos','place_sources','place_menus','place_tags','collection_places'] loop
+ foreach t in array array['places','place_types','categories','tags','visits','photos','place_sources','place_menus','place_tags'] loop
   execute format('alter table public.%I enable row level security', t);
   execute format('revoke all on public.%I from public, anon, authenticated',t);
   execute format('grant select,insert,update,delete on public.%I to authenticated',t);

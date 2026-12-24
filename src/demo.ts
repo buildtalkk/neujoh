@@ -9,7 +9,6 @@ export function sample() {
   data.place_types=types.map((name,i)=>({id:'type-'+i,name}))
   data.categories=categories.map((name,i)=>({id:'category-'+i,name}))
   data.tags=tags.map((name,i)=>({id:'tag-'+i,name}))
-  data.collections=[{id:'weekend',name:'주말에 가볼 곳'}]
   const notes=['진한 국물과 반숙 달걀이 잘 어울리는 라멘 기록.','창가 자리와 바삭한 화덕 피자가 있는 곳.','가볍게 들러 초밥을 먹고 싶을 때.','고소한 통밀빵을 챙겨 산책하기.','햄버거와 감자튀김이 생각나는 날.','초록빛 페스토와 제철 재료.','숯불 향이 있는 저녁 식사.','식사 후 천천히 디저트를 즐길 곳.','여러 반찬이 놓인 한 상.','재료의 질감과 빛을 살펴보기.','책과 물건을 고르는 데 시간을 쓰기 좋은 곳.','숲 가장자리에 자리한 작은 숙소.','오전에 천천히 걸어보고 싶은 숲길.','빛과 벽이 만드는 깊이가 있는 전시 공간.','해가 지기 전에 도착해 산책하기.']
   data.places=names.map((name,i)=>({
     id:'sample-'+i,name,type_id:'type-'+kind[i],category_id:'category-'+food[i],city:city[i],
@@ -21,7 +20,6 @@ export function sample() {
   }))
   data.photos=names.flatMap((_,i)=>images['./demo-images/'+i+'.jpg'] ? [{id:'photo-'+i,place_id:'sample-'+i,path:images['./demo-images/'+i+'.jpg'],is_cover:true}] : [])
   data.place_tags=names.map((_,i)=>({place_id:'sample-'+i,tag_id:'tag-'+(i%tags.length)}))
-  data.collection_places=[1,5,11].map(i=>({collection_id:'weekend',place_id:'sample-'+i}))
   data.visits=[{id:'visit-demo',place_id:'sample-0',visited_on:'2026-12-19',ordered_menu:'시오 라멘',amount:14000,rating:4.5,review:'다음에는 매운 메뉴를 먹어보기.'}]
   return data
 }

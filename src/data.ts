@@ -2,9 +2,9 @@ import { createClient } from '@supabase/supabase-js'
 
 export type Row = Record<string, any>
 export type Data = Record<string, Row[]>
-export const tables = ['place_types','categories','tags','collections','places','place_sources','place_menus','place_tags','collection_places','visits','photos','inbox_items','inbox_images']
+export const tables = ['place_types','categories','tags','places','place_sources','place_menus','place_tags','visits','photos','inbox_items','inbox_images']
 export const keys: Record<string,string> = {
-  place_sources:'place_id,url',place_menus:'place_id,name',place_tags:'place_id,tag_id',collection_places:'place_id,collection_id',
+  place_sources:'place_id,url',place_menus:'place_id,name',place_tags:'place_id,tag_id',
 }
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -22,7 +22,9 @@ export async function fetchData(): Promise<Data> {
   if (demo) {
     if (localData) return localData
     const stored = localStorage.getItem(localKey)
-    localData = stored ? {...empty(),...JSON.parse(stored)} : (await import('./demo')).sample()
+    if (!stored) return localData = (await import('./demo')).sample()
+    const previous = JSON.parse(stored)
+    localData = Object.fromEntries(tables.map(table=>[table,previous[table] ?? []]))
     return localData!
   }
   if (!client) throw Error('Supabase 설정이 필요합니다.')
