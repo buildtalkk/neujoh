@@ -1,0 +1,16 @@
+[
+  {
+    "name": "예시 공간",
+    "place_type": "건축물",
+    "city": null,
+    "verification_status": "review",
+    "menus": [],
+    "recommended_tags": [],
+    "sources": [
+      {
+        "url": "https://example.com/place",
+        "source_type": "예시 출처"
+      }
+    ]
+  }
+]
