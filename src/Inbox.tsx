@@ -113,7 +113,7 @@ export function Inbox({owner,data,busy,action}:Props) {
           {url&&<p className="inbox-url">{url}</p>}
           {item.note&&<p className="inbox-note">{item.note}</p>}
           {photos.length>0&&<div className="inbox-images">{photos.map((photo,i)=>images[photo.path]&&<a key={photo.id} href={images[photo.path]} target="_blank" rel="noreferrer"><img alt={'첨부 이미지 '+(i+1)} src={images[photo.path]} loading="lazy"/></a>)}</div>}
-          {status==='done'&&item.processing_note&&<p className="inbox-result">{item.processing_note}</p>}
+          {item.processing_note&&<p className="inbox-result">{status==='pending'&&<strong>확인 필요 · </strong>}{item.processing_note}</p>}
           <div className="inbox-actions">
             <button disabled={busy} onClick={()=>toggle(item)}>{item.processed_at?<RotateCcw size={15}/>:<Check size={15}/>} {item.processed_at?'미처리로 이동':'정리 완료'}</button>
             <button className="danger" disabled={busy} onClick={()=>{
