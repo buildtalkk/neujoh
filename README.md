@@ -16,7 +16,7 @@ npm run dev
 ## 실제 사용을 위한 설정
 
 1. [Supabase](https://supabase.com/dashboard)에서 **별도의 새 프로젝트**를 만듭니다. 기존 업무용 프로젝트는 선택하지 않습니다. 데이터베이스 비밀번호는 개인 암호 관리 도구에 보관합니다.
-2. 새 프로젝트의 **SQL Editor → New query**에서 `supabase/setup.sql` 전체를 실행합니다. 스키마, 계정별 RLS, 비공개 사진 버킷이 생성됩니다. 새 프로젝트에서 한 번 실행하세요.
+2. 새 프로젝트의 **SQL Editor → New query**에서 `supabase/setup.sql` 전체를 실행한 후 별도 쿼리에서 `supabase/inbox.sql`을 실행합니다. 스키마, 계정별 RLS, 비공개 사진 버킷이 생성됩니다. 각 파일은 프로젝트마다 한 번만 실행하세요.
 3. **Authentication → Sign In / Providers**에서 Email 로그인을 켜고 **Allow new users to sign up**과 **Allow anonymous sign-ins**를 끕니다. **Authentication → Users → Add user → Create new user**로 본인 계정을 추가하고 이메일을 확인 상태로 설정합니다. [Supabase Auth 설정 문서](https://supabase.com/docs/guides/auth/general-configuration)
 4. Users 화면의 계정 **User UID**를 복사하고 SQL Editor에서 아래 구문의 UUID만 바꿔 실행합니다.
 
@@ -49,6 +49,8 @@ npm run dev
 - Supabase 계정 접근을 중지하려면 관리자 권한으로 `allowed_users`의 해당 행을 삭제합니다. 이미 생성된 사진 링크는 발급 후 최대 5분까지 유효할 수 있습니다.
 
 ## Codex 등록
+
+아이폰에서 상단의 **임시보관함** 아이콘을 눌러 인스타그램 링크, 캡처, 메모를 저장하세요. 인스타그램의 공유 메뉴에서 링크를 복사한 다음 임시보관함에서 **붙여넣기 → 임시 저장하기**를 누르면 됩니다. 모아둔 자료를 처리할 때 이 프로젝트에서 “느좋 임시보관함 정리해줘”라고 요청하세요. Codex가 처리 결과를 확인한 항목은 **정리 완료** 탭에 기록됩니다.
 
 프로젝트 폴더에서 Codex 대화를 열고 링크, 텍스트 또는 직접 제공한 사진과 함께 “느좋에 등록해줘”라고 요청합니다. 운영 규칙은 [AGENTS.md](AGENTS.md)에 있습니다.
 

@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 
 export type Row = Record<string, any>
 export type Data = Record<string, Row[]>
-export const tables = ['place_types','categories','tags','collections','places','place_sources','place_menus','place_tags','collection_places','visits','photos']
+export const tables = ['place_types','categories','tags','collections','places','place_sources','place_menus','place_tags','collection_places','visits','photos','inbox_items','inbox_images']
 export const keys: Record<string,string> = {
   place_sources:'place_id,url',place_menus:'place_id,name',place_tags:'place_id,tag_id',collection_places:'place_id,collection_id',
 }
@@ -22,7 +22,7 @@ export async function fetchData(): Promise<Data> {
   if (demo) {
     if (localData) return localData
     const stored = localStorage.getItem(localKey)
-    localData = stored ? JSON.parse(stored) : (await import('./demo')).sample()
+    localData = stored ? {...empty(),...JSON.parse(stored)} : (await import('./demo')).sample()
     return localData!
   }
   if (!client) throw Error('Supabase 설정이 필요합니다.')
@@ -49,7 +49,7 @@ export async function put(table:string, rows:Row[]) {
     const next = [...old[table]]
     for (const row of rows) {
       const index = next.findIndex(value=>conflict.split(',').every(k=>value[k]===row[k]))
-      const stamped = table==='places' ? {created_at:new Date().toISOString(),...next[index],...row,updated_at:new Date().toISOString()} : {...next[index],...row}
+      const stamped = table==='places' || table==='inbox_items' ? {created_at:new Date().toISOString(),...next[index],...row,updated_at:new Date().toISOString()} : {...next[index],...row}
       if (index<0) next.push(stamped)
       else next[index]=stamped
     }
@@ -69,6 +69,7 @@ export async function remove(table:string, match:Row) {
     if (table==='places') {
       for(const child of tables.filter(t=>old[t].some(row=>row.place_id))) updated[child]=old[child].filter(row=>row.place_id!==match.id)
     }
+    if(table==='inbox_items') updated.inbox_images=old.inbox_images.filter(row=>row.item_id!==match.id)
     localStorage.setItem(localKey, JSON.stringify(updated))
     localData=updated
     return
@@ -124,6 +125,16 @@ export async function uploadPhoto(file:File, owner:string, place:string, visit:s
   }
 }
 
+export async function uploadInboxImage(file:File, owner:string, item:string, id:string) {
+  const photo=await resize(file,1800)
+  const path=demo ? await readFile(photo) : owner+'/inbox/'+id+'.jpg'
+  if(!demo) {
+    const {error}=await bucket().upload(path,photo,{upsert:true,contentType:'image/jpeg',cacheControl:'0'})
+    if(error) throw error
+  }
+  await put('inbox_images',[{id,item_id:item,path}])
+}
+
 export async function photoUrls(data:Data,thumb=true) {
   const unique=[...new Set<string>(data.photos.map(p=>thumb ? p.thumbnail_path || p.path : p.path))]
   if(demo) return Object.fromEntries(unique.map(path=>[path,path]))
@@ -140,7 +151,7 @@ export async function deletePhotoFiles(photos:Row[]) {
 
 export async function makeBackup(data:Data) {
   const images:Record<string,string>={}
-  if(!demo) for(const photo of data.photos) for(const path of [photo.path,photo.thumbnail_path].filter(Boolean)) {
+  if(!demo) for(const photo of [...data.photos,...data.inbox_images]) for(const path of [photo.path,photo.thumbnail_path].filter(Boolean)) {
     const {data:blob,error}=await bucket().download(path)
     if(error) throw error
     images[path]=await readFile(blob)
@@ -148,10 +159,12 @@ export async function makeBackup(data:Data) {
   return {version:1,data,images}
 }
 export async function restoreBackup(input:any,owner:string) {
-  if(input.version!==1 || !input.data || !tables.every(t=>Array.isArray(input.data[t]))) throw Error('느좋 JSON 백업 파일을 선택하세요.')
+  const inboxTables=['inbox_items','inbox_images']
+  if(input.version!==1 || !input.data || !tables.filter(t=>!inboxTables.includes(t)).every(t=>Array.isArray(input.data[t]))) throw Error('느좋 JSON 백업 파일을 선택하세요.')
   const images=input.images || {}
-  const data=input.data as Data
-  if(data.photos.some(p=>!demo && (!p.path?.startsWith(owner+'/') || (p.thumbnail_path && !p.thumbnail_path.startsWith(owner+'/'))))) {
+  const data={...empty(),...input.data} as Data
+  if(!inboxTables.every(t=>Array.isArray(data[t]))) throw Error('임시보관함 백업 형식이 올바르지 않습니다.')
+  if([...data.photos,...data.inbox_images].some(p=>!demo && (!p.path?.startsWith(owner+'/') || (p.thumbnail_path && !p.thumbnail_path.startsWith(owner+'/'))))) {
     throw Error('이 계정에서 만든 백업만 복원할 수 있습니다.')
   }
   if(!demo) for(const [path,contents] of Object.entries(images)) {

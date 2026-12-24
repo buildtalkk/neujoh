@@ -73,7 +73,7 @@ class Api:
         if not self.rows("allowed_users", {"user_id": "eq." + self.owner}):
             raise ValueError("이 계정은 느좋 접근 허용 목록에 없습니다.")
 
-    def call(self, method, path, body=None, headers=None):
+    def call(self, method, path, body=None, headers=None, raw_response=False):
         request_headers = {"apikey": self.key, **(headers or {})}
         if self.token:
             request_headers["Authorization"] = "Bearer " + self.token
@@ -84,7 +84,7 @@ class Api:
         try:
             with urlopen(req, timeout=30) as response:
                 raw = response.read()
-                return json.loads(raw) if raw else None
+                return raw if raw_response else json.loads(raw) if raw else None
         except HTTPError as error:
             # Do not print response bodies or request data, which can contain private values.
             raise RuntimeError(f"Supabase 요청 실패 ({method}, HTTP {error.code})") from None

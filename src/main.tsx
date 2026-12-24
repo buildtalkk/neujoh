@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowUpRight, Bookmark, Camera, CircleHelp, Clock3, Grid2X2, Heart, Home, ImageOff, Layers3, List, LogOut, Map as MapIcon, MapPin, Plus, Search, Settings, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { ArrowUpRight, Bookmark, Camera, CircleHelp, Clock3, Grid2X2, Heart, Home, ImageOff, Inbox as InboxIcon, Layers3, List, LogOut, Map as MapIcon, MapPin, Plus, Search, Settings, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { client,demo,fetchData,seed,put,remove,safeUrl,uploadPhoto,photoUrls,deletePhotoFiles,makeBackup,restoreBackup,message } from './data'
 import type { Data, Row } from './data'
+import {Inbox} from './Inbox'
 import '@fontsource-variable/pretendard/index.css'
 import './style.css'
 
@@ -280,9 +281,10 @@ function Archive({owner}:{owner:string}){
     })].join('\r\n'),'text/csv;charset=utf-8')
   }
   if(!data) return <Layout><p role="status">{error||'공간을 불러오는 중입니다.'}</p>{error&&<button onClick={()=>client?.auth.signOut()}>로그아웃</button>}</Layout>
-  const atOverview=!id&&!['settings','trash','history'].includes(view)
+  const atOverview=!id&&!['settings','trash','history','inbox'].includes(view)
   return <>
     <header className="header"><div className="head-inner"><Logo/><label className="search"><Search size={19}/><input aria-label="통합 검색" placeholder="공간, 지역, 메뉴, 태그 검색" value={search} onChange={e=>{setSearch(e.target.value);if(!atOverview)go('/')}}/>{search&&<IconButton title="검색어 지우기" onClick={()=>setSearch('')}><X size={16}/></IconButton>}</label>
+      <Link className="inbox-shortcut" aria-label="임시보관함" aria-current={view==='inbox'?'page':undefined} to="/?view=inbox"><InboxIcon size={20}/><span>임시보관함</span></Link>
       <div className="head-actions"><button className="primary" onClick={()=>showDialog('add')}><Plus size={18}/> 공간 추가</button><Link className="iconbutton" title="설정" aria-label="설정" to="/?view=settings"><Settings size={21}/></Link></div></div></header>
     <main>
     {demo&&<div className="demo">로컬 데모 <span>가상의 장소 15개 · 이 브라우저에 저장</span></div>}
@@ -305,6 +307,7 @@ function Archive({owner}:{owner:string}){
       <div className="section-head"><h2>방문 기록</h2><button onClick={()=>showDialog('visit')}><Plus size={17}/> 방문 추가</button></div>{renderVisits(id)}
       <button className="danger" disabled={busy} onClick={()=>{if(confirm(place.name+'을(를) 휴지통으로 옮길까요?'))void action(()=>put('places',[{...place,deleted_at:new Date().toISOString()}]),'휴지통으로 옮겼습니다.',()=>go('/'))}}><Trash2 size={16}/> 휴지통으로 이동</button>
     </section>:<div className="empty">공간을 찾을 수 없습니다. <Link to="/">홈으로</Link></div> :
+    view==='inbox'?<Inbox owner={owner} data={data} busy={busy} action={action}/>:
     view==='history'?<section><div className="section-head"><h1>방문 기록</h1><button className="primary" onClick={()=>showDialog('visit')}><Plus size={18}/> 방문 추가</button></div>{renderVisits()}</section>:
     view==='settings'||view==='trash'?<section className="settings"><div className="section-head"><h1>{view==='trash'?'휴지통':'설정'}</h1></div>
       {view==='trash'?<><Link to="/?view=settings">설정으로 돌아가기</Link>{data.places.filter(p=>p.deleted_at).map(p=><div className="settings-line" key={p.id}><strong>{p.name}</strong><button disabled={busy} onClick={()=>void action(()=>put('places',[{...p,deleted_at:null}]),'복구했습니다.')}>복구</button><button disabled={busy} className="danger" onClick={()=>{if(confirm('사진과 방문 기록을 포함해 '+p.name+'을(를) 영구 삭제할까요?'))void action(async()=>{await deletePhotoFiles(data.photos.filter(f=>f.place_id===p.id));await remove('places',{id:p.id})},'영구 삭제했습니다.')}}>영구 삭제</button></div>)}{!data.places.some(p=>p.deleted_at)&&<p className="empty">휴지통이 비어 있습니다.</p>}</>:<>
@@ -334,6 +337,7 @@ function Archive({owner}:{owner:string}){
     {notice&&<div role="status" className="toast">{notice}</div>}
     {dialog&&<Modal title={dialog==='visit'?'방문 기록 추가':dialog==='edit'?'공간 수정':'공간 추가'} close={hideDialog} busy={busy}>
     {error&&<p className="error" role="alert">{error}</p>}
+    {dialog==='add'&&<Link className="inbox-from-add" to="/?view=inbox"><InboxIcon size={17}/> 링크나 캡처만 임시 저장</Link>}
     {dialog==='visit'?<form className="form" onSubmit={saveVisit}>
       {!place&&<label>공간<select name="place_id" required><option value="">선택하세요</option>{active.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
       <div className="field-grid"><Field title="방문 날짜" name="visited_on" type="date" value={today()} required/><Field title="주문 메뉴" name="ordered_menu"/><Field title="결제 금액" name="amount" type="number"/><Field title="동행인" name="companions"/><Field title="방문 별점" name="rating" type="number"/></div>
