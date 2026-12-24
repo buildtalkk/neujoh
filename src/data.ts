@@ -77,6 +77,23 @@ export async function remove(table:string, match:Row) {
   const {error}=await client!.from(table).delete().match(match)
   if(error) throw error
 }
+
+export async function setPlaceDeleted(id:string, deleted:boolean) {
+  const deleted_at=deleted ? new Date().toISOString() : null
+  if(demo) {
+    const data=await fetchData()
+    if(!data.places.some(place=>place.id===id && Boolean(place.deleted_at)!==deleted)) {
+      throw Error('공간 상태가 이미 변경되었습니다. 목록을 다시 확인하세요.')
+    }
+    await put('places',[{id,deleted_at}])
+    return
+  }
+  let query=client!.from('places').update({deleted_at}).eq('id',id)
+  query=deleted ? query.is('deleted_at',null) : query.not('deleted_at','is',null)
+  const {data,error}=await query.select('id').maybeSingle()
+  if(error) throw error
+  if(!data) throw Error('공간 상태가 이미 변경되었습니다. 목록을 다시 확인하세요.')
+}
 export async function seed(data:Data) {
   for(const [table,names] of Object.entries({place_types:types,categories,tags})) {
     if(data[table].length===0) await put(table,names.map(name=>({id:crypto.randomUUID(),name})))

@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowUpRight, Bookmark, Camera, CircleHelp, Clock3, Grid2X2, Heart, Home, ImageOff, Inbox as InboxIcon, Layers3, List, LogOut, Map as MapIcon, MapPin, Plus, Search, Settings, SlidersHorizontal, Trash2, X } from 'lucide-react'
-import { client,demo,fetchData,seed,put,remove,safeUrl,uploadPhoto,photoUrls,deletePhotoFiles,makeBackup,restoreBackup,message } from './data'
+import { client,demo,fetchData,seed,put,remove,setPlaceDeleted,safeUrl,uploadPhoto,photoUrls,deletePhotoFiles,makeBackup,restoreBackup,message } from './data'
 import type { Data, Row } from './data'
 import {Inbox} from './Inbox'
 import '@fontsource-variable/pretendard/index.css'
@@ -196,6 +196,10 @@ function Archive({owner}:{owner:string}){
   const region=(key:string)=>[...new Set<string>(active.map(p=>p[key]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko')).map(v=>[v,v] as [string,string])
   const searchFilter=(key:keyof typeof filters,title:string,opts:[string,string][]) => <select aria-label={title} value={filters[key]} onChange={e=>setFilters(f=>({...f,[key]:e.target.value}))}><option value="">{title}</option>{opts.map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>
   const toggle=(p:Row)=>action(async()=>put('places',[{...p,is_favorite:!p.is_favorite}]),p.is_favorite?'즐겨찾기에서 뺐습니다.':'즐겨찾기에 저장했습니다.')
+  function trashPlace(p:Row, fromDetail=false) {
+    if(busy || !confirm(p.name+' 공간을 휴지통으로 옮길까요? 나중에 복구할 수 있습니다.')) return
+    void action(()=>setPlaceDeleted(p.id,true),'휴지통으로 옮겼습니다.',fromDetail?()=>go('/'):undefined)
+  }
   const heading=viewOptions.find(([key])=>key===view)?.[1] || '전체 공간'
   const placeLinks=(p:Row)=>maps(p).map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer">{['네이버지도','카카오맵','구글지도'][i]} <ArrowUpRight size={14}/></a>)
   const galleryPhotos=data?.photos.filter(p=>p.place_id===id && !p.visit_id).sort((a,b)=>Number(Boolean(b.is_cover))-Number(Boolean(a.is_cover)))||[]
@@ -291,7 +295,7 @@ function Archive({owner}:{owner:string}){
     {error&&<div className="error banner" role="alert">{error}<IconButton title="오류 닫기" onClick={()=>setError('')}><X size={16}/></IconButton></div>}
     {id ? place ? <section className="detail">
       <Link to="/" className="back">전체 공간</Link>
-      <div className="detail-head"><div><div className="eyebrow">{label(data.place_types,place.type_id)||'공간'} {label(data.categories,place.category_id)&&' / '+label(data.categories,place.category_id)}</div><h1>{place.name} {place.branch_name}</h1><p>{address(place)}</p></div><div className="inline"><IconButton title={place.is_favorite?'즐겨찾기 해제':'즐겨찾기 추가'} onClick={()=>void toggle(place)}><Heart size={21} fill={place.is_favorite?'currentColor':'none'}/></IconButton><button onClick={()=>showDialog('edit')}>수정</button></div></div>
+      <div className="detail-head"><div><div className="eyebrow">{label(data.place_types,place.type_id)||'공간'} {label(data.categories,place.category_id)&&' / '+label(data.categories,place.category_id)}</div><h1>{place.name} {place.branch_name}</h1><p>{address(place)}</p></div><div className="inline"><IconButton title={place.is_favorite?'즐겨찾기 해제':'즐겨찾기 추가'} onClick={()=>void toggle(place)}><Heart size={21} fill={place.is_favorite?'currentColor':'none'}/></IconButton><button onClick={()=>showDialog('edit')}>수정</button><button className="danger" disabled={busy} onClick={()=>trashPlace(place,true)}><Trash2 size={16}/> 삭제</button></div></div>
       <div className="detail-grid"><div>{galleryPhotos.length>0 ? <div className="gallery">{galleryPhotos.map((p,i)=><figure key={p.id}>{(gallery[p.path]||thumbs[photoFields(p)])&&<img src={gallery[p.path]||thumbs[photoFields(p)]} alt={'공간 사진 '+(i+1)}/>}<figcaption>{p.is_cover?'대표 사진':<button disabled={busy} onClick={()=>void action(async()=>{for(const x of galleryPhotos.filter(x=>x.is_cover))await put('photos',[{...x,is_cover:false}]);await put('photos',[{...p,is_cover:true}])},'대표 사진을 지정했습니다.')}>대표로 지정</button>}<IconButton title="사진 삭제" onClick={()=>{if(confirm('이 사진을 삭제할까요?'))void action(async()=>{await deletePhotoFiles([p]);await remove('photos',{id:p.id})},'사진을 삭제했습니다.')}}><Trash2 size={16}/></IconButton></figcaption></figure>)}</div>:<div className="placeholder detail-placeholder"><ImageOff size={32}/> 사진 없음</div>}</div>
       <div className="facts"><div className="eyebrow">{place.visit_status==='visited'?'다녀온 곳':'가보고 싶은 곳'}{place.personal_rating!=null?' · ★ '+place.personal_rating:''}</div>
       {data.place_menus.some(r=>r.place_id===id)&&<p><strong>대표 메뉴</strong> {data.place_menus.filter(r=>r.place_id===id).map(r=>r.name).join(', ')}</p>}
@@ -305,12 +309,11 @@ function Archive({owner}:{owner:string}){
       {(place.last_verified_at||place.verification_status==='review')&&<p className="muted">{place.verification_status==='review'?'확인 필요':'마지막 확인'} {place.last_verified_at}</p>}
       </div></div>
       <div className="section-head"><h2>방문 기록</h2><button onClick={()=>showDialog('visit')}><Plus size={17}/> 방문 추가</button></div>{renderVisits(id)}
-      <button className="danger" disabled={busy} onClick={()=>{if(confirm(place.name+'을(를) 휴지통으로 옮길까요?'))void action(()=>put('places',[{...place,deleted_at:new Date().toISOString()}]),'휴지통으로 옮겼습니다.',()=>go('/'))}}><Trash2 size={16}/> 휴지통으로 이동</button>
     </section>:<div className="empty">공간을 찾을 수 없습니다. <Link to="/">홈으로</Link></div> :
     view==='inbox'?<Inbox owner={owner} data={data} busy={busy} action={action}/>:
     view==='history'?<section><div className="section-head"><h1>방문 기록</h1><button className="primary" onClick={()=>showDialog('visit')}><Plus size={18}/> 방문 추가</button></div>{renderVisits()}</section>:
     view==='settings'||view==='trash'?<section className="settings"><div className="section-head"><h1>{view==='trash'?'휴지통':'설정'}</h1></div>
-      {view==='trash'?<><Link to="/?view=settings">설정으로 돌아가기</Link>{data.places.filter(p=>p.deleted_at).map(p=><div className="settings-line" key={p.id}><strong>{p.name}</strong><button disabled={busy} onClick={()=>void action(()=>put('places',[{...p,deleted_at:null}]),'복구했습니다.')}>복구</button><button disabled={busy} className="danger" onClick={()=>{if(confirm('사진과 방문 기록을 포함해 '+p.name+'을(를) 영구 삭제할까요?'))void action(async()=>{await deletePhotoFiles(data.photos.filter(f=>f.place_id===p.id));await remove('places',{id:p.id})},'영구 삭제했습니다.')}}>영구 삭제</button></div>)}{!data.places.some(p=>p.deleted_at)&&<p className="empty">휴지통이 비어 있습니다.</p>}</>:<>
+      {view==='trash'?<><Link to="/?view=settings">설정으로 돌아가기</Link>{data.places.filter(p=>p.deleted_at).sort((a,b)=>b.deleted_at.localeCompare(a.deleted_at)).map(p=><div className="settings-line" key={p.id}><strong>{[p.name,p.branch_name].filter(Boolean).join(' ')}</strong><button disabled={busy} onClick={()=>void action(()=>setPlaceDeleted(p.id,false),'복구했습니다.')}>복구</button><button disabled={busy} className="danger" onClick={()=>{if(confirm('사진과 방문 기록을 포함해 '+p.name+'을(를) 영구 삭제할까요?'))void action(async()=>{await deletePhotoFiles(data.photos.filter(f=>f.place_id===p.id));await remove('places',{id:p.id})},'영구 삭제했습니다.')}}>영구 삭제</button></div>)}{!data.places.some(p=>p.deleted_at)&&<p className="empty">휴지통이 비어 있습니다.</p>}</>:<>
       {vocabulary('place_types','공간 유형')}{vocabulary('categories','카테고리')}{vocabulary('tags','태그')}{vocabulary('collections','컬렉션')}
       <div className="settings-line"><strong>데이터</strong><button onClick={downloadCsv}>CSV 내보내기</button><button disabled={busy} onClick={()=>void action(async()=>download('neujoh-backup.json',JSON.stringify(await makeBackup(data)),'application/json'),'백업을 내려받았습니다.')}>JSON 백업</button><label className="file-button">JSON 복원<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file&&confirm('같은 ID의 기록을 백업 내용으로 복원할까요?'))void action(async()=>restoreBackup(JSON.parse(await file.text()),owner),'백업을 복원했습니다.')}}/></label><Link to="/?view=trash">휴지통</Link></div>
       <div className="settings-line"><strong>홈 화면에 설치</strong><span>iPhone Safari에서 공유 버튼을 누르고 ‘홈 화면에 추가’를 선택하세요.</span></div>
@@ -329,7 +332,8 @@ function Archive({owner}:{owner:string}){
     {view==='map'?<MapView rows={visible} placeLinks={placeLinks}/>:<div className={list?'cards list':'cards'}>{visible.map(p=><article className="card" key={p.id}>
       <div className="tile"><Link to={'/place/'+p.id} aria-label={p.name+' 상세보기'}>{picture(p)?<img src={picture(p)} alt="" loading="lazy"/>:<div className={'placeholder tone-'+(String(p.type_id||'').charCodeAt(0)%4||0)}><MapPin size={24}/><span>{label(data.place_types,p.type_id)||'공간'}</span></div>}</Link>
       <IconButton title={p.is_favorite?'즐겨찾기 해제':'즐겨찾기 추가'} className={'heart '+(p.is_favorite?'favorite':'')} onClick={()=>!busy&&void toggle(p)}><Heart size={19} fill={p.is_favorite?'currentColor':'none'}/></IconButton></div>
-      <Link to={'/place/'+p.id} className="card-copy"><span className="category">{label(data.place_types,p.type_id)||'공간'}{p.verification_status==='review'?' · 확인 필요':''}</span><h3>{p.name} {p.branch_name}</h3><p>{[p.city,p.district].filter(Boolean).join(' · ')||p.province||'지역 미등록'}{p.personal_rating!=null?' · ★ '+p.personal_rating:''}</p></Link>
+      <div className="card-footer"><Link to={'/place/'+p.id} className="card-copy"><span className="category">{label(data.place_types,p.type_id)||'공간'}{p.verification_status==='review'?' · 확인 필요':''}</span><h3>{p.name} {p.branch_name}</h3><p>{[p.city,p.district].filter(Boolean).join(' · ')||p.province||'지역 미등록'}{p.personal_rating!=null?' · ★ '+p.personal_rating:''}</p></Link>
+      <IconButton className="card-trash" title={[p.name,p.branch_name,'삭제'].filter(Boolean).join(' ')} onClick={()=>trashPlace(p)}><Trash2 size={17}/></IconButton></div>
     </article>)}</div>}
     </>}
     </main>
@@ -383,5 +387,3 @@ function MapView({rows,placeLinks}:{rows:Row[],placeLinks:(p:Row)=>ReactNode}){
 import { Routes, Route } from 'react-router-dom'
 createRoot(document.getElementById('root')!).render(<HashRouter><Routes><Route path="/" element={<App/>}/><Route path="/place/:id" element={<App/>}/><Route path="*" element={<App/>}/></Routes></HashRouter>)
 if(import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load',()=>{void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js').catch(()=>{})})
-
-

@@ -26,5 +26,11 @@ dialog{color:var(--ink);background:var(--paper);border:1px solid var(--line);bor
 .inbox-url,.inbox-note,.inbox-result{margin:5px 0 10px;overflow-wrap:anywhere}.inbox-url{color:var(--quiet);font-size:.78rem}.inbox-note,.inbox-result{white-space:pre-wrap}.inbox-result{background:var(--soft);padding:9px;border-radius:5px;font-size:.88rem}
 .inbox-images,.inbox-actions{display:flex;gap:7px;margin:9px 0 0}.inbox-images{overflow:auto}.inbox-images img{width:95px;height:85px;max-width:none;object-fit:cover;border-radius:5px}
 @media(max-width:620px){.head-inner .inbox-shortcut{margin-left:auto;min-width:44px;padding:0 6px}.inbox-shortcut span{display:none}.inbox-form{padding:12px}.inbox-link-field button{padding:8px}.inbox-actions button,.inbox-tabs button{min-height:44px}}
+.card-footer{display:flex;align-items:flex-start;justify-content:space-between;min-width:0;gap:2px}
+.card-footer .card-copy{min-width:0;flex:1;overflow-wrap:anywhere}
+.card-footer .card-trash{flex:none;width:36px;height:40px;min-height:40px;color:var(--quiet);margin-top:3px}
+.card-footer .card-trash:hover,.card-footer .card-trash:focus-visible{color:#8b3330;background:#faece8}
+.list .card-footer{align-items:center;flex:1}
+@media(max-width:620px){.card-footer .card-trash{width:44px;height:44px;min-height:44px}.detail-head{flex-wrap:wrap}.detail-head .inline{justify-content:flex-start}}
 
 
