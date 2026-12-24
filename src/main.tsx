@@ -2,11 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowUpRight, Camera, Grid2X2, Heart, Home, Inbox as InboxIcon, Layers3, LogOut, MapPin, Plus, Search, Settings, Trash2, X } from 'lucide-react'
+import { ArrowUpRight, Camera, Grid2X2, Heart, Home, Inbox as InboxIcon, Layers3, LogOut, Plus, Search, Settings, Trash2, X } from 'lucide-react'
 import { client,demo,fetchData,seed,put,remove,setPlaceDeleted,safeUrl,uploadPhoto,photoUrls,deletePhotoFiles,makeBackup,restoreBackup,message } from './data'
 import type { Data, Row } from './data'
 import {Inbox} from './Inbox'
-import {referenceCover} from './covers'
 import '@fontsource-variable/pretendard/index.css'
 import './style.css'
 
@@ -252,7 +251,7 @@ function Archive({owner}:{owner:string}){
     {id ? place ? <section className="detail">
       <Link to="/" className="back">전체 공간</Link>
       <div className="detail-head"><div><div className="eyebrow">{label(data.place_types,place.type_id)||'공간'} {label(data.categories,place.category_id)&&' / '+label(data.categories,place.category_id)}</div><h1>{place.name} {place.branch_name}</h1><p>{address(place)}</p></div><div className="inline"><IconButton title={place.is_favorite?'즐겨찾기 해제':'즐겨찾기 추가'} onClick={()=>void toggle(place)}><Heart size={21} fill={place.is_favorite?'currentColor':'none'}/></IconButton><button onClick={()=>showDialog('edit')}>수정</button><button className="danger" disabled={busy} onClick={()=>trashPlace(place,true)}><Trash2 size={16}/> 삭제</button></div></div>
-      <div className="detail-grid"><div>{galleryPhotos.length>0 ? <div className="gallery">{galleryPhotos.map((p,i)=><figure key={p.id}>{(gallery[p.path]||thumbs[photoFields(p)])&&<img src={gallery[p.path]||thumbs[photoFields(p)]} alt={'공간 사진 '+(i+1)}/>}<figcaption>{p.is_cover?'대표 사진':<button disabled={busy} onClick={()=>void action(async()=>{for(const x of galleryPhotos.filter(x=>x.is_cover))await put('photos',[{...x,is_cover:false}]);await put('photos',[{...p,is_cover:true}])},'대표 사진을 지정했습니다.')}>대표로 지정</button>}<IconButton title="사진 삭제" onClick={()=>{if(confirm('이 사진을 삭제할까요?'))void action(async()=>{await deletePhotoFiles([p]);await remove('photos',{id:p.id})},'사진을 삭제했습니다.')}}><Trash2 size={16}/></IconButton></figcaption></figure>)}</div>:<ReferencePhoto choice={referenceCover(place,label(data.categories,place.category_id),data.place_menus.filter(row=>row.place_id===place.id).map(row=>row.name))} detail/>}</div>
+      <div className={galleryPhotos.length>0?'detail-grid':'detail-grid no-photo-detail'}>{galleryPhotos.length>0&&<div className="gallery">{galleryPhotos.map((p,i)=><figure key={p.id}>{(gallery[p.path]||thumbs[photoFields(p)])&&<img src={gallery[p.path]||thumbs[photoFields(p)]} alt={'공간 사진 '+(i+1)}/>}<figcaption>{p.is_cover?'대표 사진':<button disabled={busy} onClick={()=>void action(async()=>{for(const x of galleryPhotos.filter(x=>x.is_cover))await put('photos',[{...x,is_cover:false}]);await put('photos',[{...p,is_cover:true}])},'대표 사진을 지정했습니다.')}>대표로 지정</button>}{safeUrl(p.source_url)&&<a href={safeUrl(p.source_url)} target="_blank" rel="noreferrer">사진 출처 <ArrowUpRight size={13}/></a>}<IconButton title="사진 삭제" onClick={()=>{if(confirm('이 사진을 삭제할까요?'))void action(async()=>{await deletePhotoFiles([p]);await remove('photos',{id:p.id})},'사진을 삭제했습니다.')}}><Trash2 size={16}/></IconButton></figcaption></figure>)}</div>}
       <div className="facts"><div className="eyebrow">{place.visit_status==='visited'?'다녀온 곳':'가보고 싶은 곳'}{place.personal_rating!=null?' · ★ '+place.personal_rating:''}</div>
       {data.place_menus.some(r=>r.place_id===id)&&<p><strong>대표 메뉴</strong> {data.place_menus.filter(r=>r.place_id===id).map(r=>r.name).join(', ')}</p>}
       <dl>{basics.filter(([k])=>!['address','branch_name','province','city','district','personal_rating'].includes(k)&&place[k]!=null).map(([key,title])=><div key={key}><dt>{title}</dt><dd>{place[key]}</dd></div>)}{place.parking!=null&&<div><dt>주차</dt><dd>{place.parking?'가능':'불가'}</dd></div>}{place.revisit_intention!=null&&<div><dt>재방문 의사</dt><dd>{place.revisit_intention?'있음':'없음'}</dd></div>}</dl>
@@ -274,7 +273,6 @@ function Archive({owner}:{owner:string}){
         <button disabled={busy} onClick={()=>void action(async()=>download('neujoh-backup.json',JSON.stringify(await makeBackup(data)),'application/json'),'백업을 내려받았습니다.')}>JSON 백업</button>
         <label className="file-button">JSON 복원<input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file&&confirm('같은 ID의 기록을 백업 내용으로 복원할까요?'))void action(async()=>restoreBackup(JSON.parse(await file.text()),owner),'백업을 복원했습니다.')}}/></label>
       </div></details>
-      <div className="settings-line"><a href={import.meta.env.BASE_URL+'cover-credits.html'} target="_blank" rel="noreferrer">참고 이미지 출처 <ArrowUpRight size={16}/></a></div>
       {client&&<button onClick={()=>void client!.auth.signOut().then(({error})=>error&&setError(message(error)))}><LogOut size={17}/> 로그아웃</button>}
       </>}
     </section>:
@@ -286,12 +284,15 @@ function Archive({owner}:{owner:string}){
       {(search||filters.category||filters.city)&&<button onClick={reset}>초기화</button>}
     </div></div>
     {!visible.length&&<div className="empty">{active.length?'조건에 맞는 공간이 없습니다.':'아직 저장한 공간이 없습니다.'}<button onClick={()=>active.length?reset():showDialog('add')}>{active.length?'검색 초기화':'첫 공간 추가'}</button></div>}
-    <div className="cards">{visible.map(p=><article className="card" key={p.id}>
-      <div className="tile"><Link to={'/place/'+p.id} aria-label={p.name+' 상세보기'}>{picture(p)?<img src={picture(p)} alt="" loading="lazy"/>:<ReferencePhoto choice={referenceCover(p,label(data.categories,p.category_id),data.place_menus.filter(row=>row.place_id===p.id).map(row=>row.name))}/>}</Link>
-      <IconButton title={p.is_favorite?'즐겨찾기 해제':'즐겨찾기 추가'} className={'heart '+(p.is_favorite?'favorite':'')} onClick={()=>!busy&&void toggle(p)}><Heart size={19} fill={p.is_favorite?'currentColor':'none'}/></IconButton></div>
-      <div className="card-footer"><Link to={'/place/'+p.id} className="card-copy"><span className="category">{label(data.place_types,p.type_id)||'공간'}{p.verification_status==='review'?' · 확인 필요':''}</span><h3>{p.name} {p.branch_name}</h3><p>{[p.city,p.district].filter(Boolean).join(' · ')||p.province||'지역 미등록'}{p.personal_rating!=null?' · ★ '+p.personal_rating:''}</p></Link>
-      <IconButton className="card-trash" title={[p.name,p.branch_name,'삭제'].filter(Boolean).join(' ')} onClick={()=>trashPlace(p)}><Trash2 size={17}/></IconButton></div>
-    </article>)}</div>
+    <div className="cards">{visible.map(p=>{
+      const src=picture(p)
+      return <article className={'card '+(src?'has-photo':'text-card')} key={p.id}>
+        {src&&<div className="tile"><Link to={'/place/'+p.id} aria-label={p.name+' 사진 보기'}><img src={src} alt="" loading="lazy"/></Link></div>}
+        <div className="card-footer"><Link to={'/place/'+p.id} className="card-copy"><span className="category">{label(data.place_types,p.type_id)||'공간'}{p.verification_status==='review'?' · 확인 필요':''}</span><h3>{p.name} {p.branch_name}</h3><p>{[p.city,p.district].filter(Boolean).join(' · ')||p.province||'지역 미등록'}{p.personal_rating!=null?' · ★ '+p.personal_rating:''}</p></Link>
+          <div className="card-actions"><IconButton title={p.is_favorite?'즐겨찾기 해제':'즐겨찾기 추가'} className="card-heart" onClick={()=>!busy&&void toggle(p)}><Heart size={17} fill={p.is_favorite?'currentColor':'none'}/></IconButton>
+          <IconButton className="card-trash" title={[p.name,p.branch_name,'삭제'].filter(Boolean).join(' ')} onClick={()=>trashPlace(p)}><Trash2 size={17}/></IconButton></div></div>
+      </article>
+    })}</div>
     </>}
     </main>
     <nav className="bottom" aria-label="빠른 메뉴"><Link className={view==='all'&&!id?'current':''} to="/"><Home size={21}/>홈</Link><Link className={view==='favorite'?'current':''} to="/?view=favorite"><Heart size={21}/>즐겨찾기</Link><button onClick={()=>showDialog('add')}><Plus size={23}/>추가</button><Link className={view==='inbox'?'current':''} to="/?view=inbox"><InboxIcon size={21}/>임시보관</Link><Link className={view==='settings'?'current':''} to="/?view=settings"><Settings size={21}/>설정</Link></nav>
@@ -323,14 +324,6 @@ function PlaceForm({data,place,onSave,busy,options}:{data:Data,place?:Row,onSave
 function Modal({title,children,busy,close}:{title:string,children:ReactNode,busy:boolean,close:()=>void}) {
   return <dialog aria-label={title} ref={node=>{if(node&&!node.open)node.showModal()}} onCancel={e=>{e.preventDefault();if(!busy)close()}}><div className="modal-head"><h2>{title}</h2><IconButton title="닫기" onClick={()=>{if(!busy)close()}}><X size={22}/></IconButton></div>{children}</dialog>
 }
-function ReferencePhoto({choice,detail=false}:{choice:{file:string,alt:string},detail?:boolean}) {
-  const [failed,setFailed]=useState(false)
-  return <div className={'reference-photo '+(detail?'reference-detail':'')}>
-    {failed?<div className="placeholder"><MapPin size={24}/></div>:<img src={import.meta.env.BASE_URL+'covers/'+choice.file} alt={choice.alt+' 참고 이미지'} loading="lazy" onError={()=>setFailed(true)}/>}
-    <span>참고 이미지</span>
-  </div>
-}
-
 import { Routes, Route } from 'react-router-dom'
 createRoot(document.getElementById('root')!).render(<HashRouter><Routes><Route path="/" element={<App/>}/><Route path="/place/:id" element={<App/>}/><Route path="*" element={<App/>}/></Routes></HashRouter>)
 if(import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load',()=>{void navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js').catch(()=>{})})
